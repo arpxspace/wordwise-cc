@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { findTerms, parseInline, plan, splitGlossary } from '../hooks/glossary'
+import { findTerms, isDimmed, parseInline, plan, splitGlossary } from '../hooks/glossary'
 import { GLOSSARY_RULE } from '../hooks/rule'
 
 const REPLY = [
@@ -185,4 +185,20 @@ test('leaves the system prompt alone with askForGlossary off', { options: { askF
 test("finds the terms in the rule's own example block", () => {
   const example = GLOSSARY_RULE.slice(GLOSSARY_RULE.indexOf('---'))
   expect(splitGlossary(example)?.terms.map(t => t.term)).toEqual(['loader script', 'CSV'])
+})
+
+test('a block is dimmed only when bright words are given and none of them lie in it', () => {
+  const block = 'The loader script stopped.\nIt read a **CSV** file.'
+  expect(isDimmed(block, [])).toBe(false)
+  expect(isDimmed(block, ['stopped. It read a **CSV**'])).toBe(false)
+  expect(isDimmed(block, ['Check the header row.'])).toBe(true)
+  expect(isDimmed(block, ['', '  '])).toBe(false)
+})
+
+test('each planned block keeps its own source text, so a caller can say which ones stay bright', () => {
+  const g = splitGlossary(REPLY)
+  const texts = plan(g ?? { terms: [], body: '' }, 80, null).blocks.map(b => b.text)
+  expect(texts[0]).toBe('The loader script stopped. It read a **CSV** file, then two loader scripts ran.')
+  expect(texts[1]).toBe('- Open the CSV in a text editor.\n- Check the header row.')
+  expect(texts[2]).toBe('```\npython loader script.py\n```\n\nNothing here has a term.')
 })

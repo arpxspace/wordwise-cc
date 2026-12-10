@@ -36,11 +36,12 @@ export type PlanLine = PlanItem[]
 
 export type PlanBlock =
   | { kind: 'raw'; text: string }
-  | { kind: 'para'; heading: boolean; lines: PlanLine[]; below: Card[] }
+  | { kind: 'para'; heading: boolean; lines: PlanLine[]; below: Card[]; text: string }
   | {
       kind: 'list'
       items: { indent: number; marker: string; lines: PlanLine[] }[]
       below: Card[]
+      text: string
     }
 
 export type Plan = { blocks: PlanBlock[]; terms: Term[] }
@@ -543,7 +544,7 @@ export function plan(glossary: Glossary, width: number, visible: Visible | null)
         rows += laid.rows
         return laid.line
       })
-      block = { kind: 'para', heading: src.heading, lines, below }
+      block = { kind: 'para', heading: src.heading, lines, below, text: src.text }
     } else {
       const items = src.items.map(item => {
         const indent = item.indent * 2
@@ -555,7 +556,7 @@ export function plan(glossary: Glossary, width: number, visible: Visible | null)
         })
         return { indent, marker: item.marker, lines }
       })
-      block = { kind: 'list', items, below }
+      block = { kind: 'list', items, below, text: src.text }
     }
     row += rows
     if (occ === occBefore) {
@@ -608,4 +609,13 @@ export function shortHash(s: string): string {
     h = Math.imul(h, 0x01000193)
   }
   return (h >>> 0).toString(36)
+}
+
+const squeeze = (s: string) => s.replace(/\s+/g, ' ').trim()
+
+/** True when `bright` names words and none of them lie in this block's text. */
+export function isDimmed(blockText: string, bright: readonly string[]): boolean {
+  const hay = squeeze(blockText)
+  const words = bright.map(squeeze).filter(w => w !== '')
+  return words.length > 0 && !words.some(w => hay.includes(w))
 }
